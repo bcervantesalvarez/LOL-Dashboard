@@ -76,7 +76,8 @@ section > h2 + p { margin: 10px 0 16px; color: var(--ink-2); max-width: 78ch; }
 
 .seed { font: 800 italic 22px/1 var(--font-head); color: var(--ink-on-light-fill); padding: 7px 12px 7px 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); flex: none; }
 .who { display: flex; align-items: center; gap: 12px; }
-.who b { display: block; font: 800 italic 32px/1 var(--font-head); text-transform: uppercase; letter-spacing: 0.02em; }
+.who > div { min-width: 0; }
+.who b { display: block; font: 800 italic 32px/1 var(--font-head); text-transform: uppercase; letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .who small { display: block; color: var(--ink-2); font-size: 13.5px; margin-top: 3px; }
 .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 14px 0 10px; }
 .cells div { background: var(--surface-2); padding: 7px 4px 6px; text-align: center; }
@@ -237,6 +238,11 @@ const f2 = v => isFinite(v) ? v.toFixed(2) : "–";
 const int = v => isFinite(v) ? Math.round(v).toLocaleString("en-US") : "–";
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const dateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const oldDateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const oldDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const thisYear = new Date().getFullYear();
+const when = t => (new Date(t).getFullYear() === thisYear ? dateTimeFmt : oldDateTimeFmt).format(t);
+const day = t => (new Date(t).getFullYear() === thisYear ? dateFmt : oldDateFmt).format(t);
 const color = i => i < 8 ? `var(--p${i + 1})` : "var(--ink-2)";
 const seed = i => `<span class="seed" style="background:${color(i)}">${String(i + 1).padStart(2, "0")}</span>`;
 const dot = i => `<span class="dot" style="background:${color(i)}"></span>`;
@@ -362,7 +368,7 @@ function lineChart(host, cfg) {
     cross.setAttribute("x1", px); cross.setAttribute("x2", px);
     hover.setAttribute("visibility", "visible");
     rows.sort((a, b) => b.y - a.y);
-    tip.innerHTML = `<b>${dateFmt.format(t)}</b>` + (rows.length ? rows.map(r => `<div><span class="dot" style="background:${r.s.color}"></span><span>${esc(r.s.name)}</span><span>${esc((cfg.tipFmt || cfg.fmt)(r.y))}</span></div>`).join("") : "<div>No games yet</div>");
+    tip.innerHTML = `<b>${day(t)}</b>` + (rows.length ? rows.map(r => `<div><span class="dot" style="background:${r.s.color}"></span><span>${esc(r.s.name)}</span><span>${esc((cfg.tipFmt || cfg.fmt)(r.y))}</span></div>`).join("") : "<div>No games yet</div>");
     tip.hidden = false;
     const scale = box.width / W, left = px * scale;
     tip.style.left = (left > box.width / 2 ? left - tip.offsetWidth - 14 : left + 14) + "px";
@@ -481,9 +487,9 @@ function renderMatchup(P, per, ms) {
     <p class="mnote">${n ? `On the same team: ${n} game${n === 1 ? "" : "s"}, ${pct(w / n)} won.` : "No games on the same team in this view."}</p>`;
 }
 function renderTime(P, vis, per) {
-  const end = D.meta.generatedAt;
+  const end = D.meta.generatedAt, lastGame = Math.max(0, ...vis.map(i => per[i].rows.length ? per[i].rows[per[i].rows.length - 1].m.t : 0));
   lineChart($("c-net"), {
-    label: "Net wins over time", step: true, zero: true, extend: end, fmt: v => (v > 0 ? "+" : "") + Math.round(v),
+    label: "Net wins over time", step: true, zero: true, extend: lastGame, fmt: v => (v > 0 ? "+" : "") + Math.round(v),
     series: vis.map(i => { let y = 0; return { name: P[i].name, color: color(i), pts: per[i].rows.map(({ r, m }) => ({ x: m.t, y: y += r.win ? 1 : -1 })) }; }),
   });
   const s = STAT[state.metric], N = 10;
@@ -560,7 +566,7 @@ function renderGames(P, vis, ms) {
     const result = wins === rows.length ? `<span class="pill w">Win</span>` : wins === 0 ? `<span class="pill l">Loss</span>` : `<span class="pill plain">Split</span>`;
     const maxDmg = Math.max(1, ...rows.map(r => r.dmg)), maxD = Math.max(...rows.map(r => r.d));
     const solo = v => rows.length > 1 && rows.filter(v).length === 1;
-    return `<tbody class="game"><tr><th colspan="9">${result} &nbsp;<b>${esc(m.q)}</b><span>${dateTimeFmt.format(m.t)} · ${Math.floor(min)}:${String(m.dur % 60).padStart(2, "0")}</span></th></tr>` + rows.map(r => {
+    return `<tbody class="game"><tr><th colspan="9">${result} &nbsp;<b>${esc(m.q)}</b><span>${when(m.t)} · ${Math.floor(min)}:${String(m.dur % 60).padStart(2, "0")}</span></th></tr>` + rows.map(r => {
       const tags = [];
       if (r.penta) tags.push("Penta kill"); else if (r.quad) tags.push("Quadra kill"); else if (r.tri) tags.push("Triple kill");
       if (r.dmg === maxDmg && solo(x => x.dmg === maxDmg)) tags.push("Top damage");
