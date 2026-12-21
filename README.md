@@ -53,6 +53,20 @@ Every run also writes `share/LOL Dashboard.html`, a single file with the data bu
 
 Riot's rules for development and personal keys cover private use by you and a small group. Do not put the key in a public place or host this as a public site with it.
 
+## Running it on GitHub
+
+`.github/workflows/refresh.yml` runs the fetch on GitHub once a day (13:17 UTC) and publishes the page at the repository's GitHub Pages address, so nobody has to run anything by hand. It also runs when `dashboard.html` or a script changes, and from the Actions tab with Run workflow.
+
+It needs three things in the repository settings:
+
+- A secret named `RIOT_API_KEY` holding the key. From this folder, `gh secret set -f .env` copies it from `.env` without showing it.
+- A variable named `LOL_CONFIG` holding the contents of `config.json`. Set it again after adding or removing a player: `Get-Content config.json -Raw | gh variable set LOL_CONFIG` in PowerShell.
+- Pages set to deploy from GitHub Actions (Settings, Pages, Source).
+
+A development key stops working after 24 hours, so the scheduled run fails until the secret is replaced. A failed run leaves the last published page in place and GitHub emails the repository owner. Downloaded games and the rank history are kept between runs in the Actions cache; GitHub drops a cache that goes unused for 7 days, after which the next run downloads the games again and the rank chart starts over.
+
+The published page is public: anyone with the address can see every listed player's games.
+
 ## What is counted
 
 - Every game mode Riot returns is included and named (ranked, normals, ARAM, Arena, Clash, URF, rotating modes). Use the Mode filter or the Game modes table to compare like with like; CS and vision mean little in ARAM and Arena.

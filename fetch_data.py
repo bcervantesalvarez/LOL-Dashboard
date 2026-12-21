@@ -70,9 +70,19 @@ def load_key() -> str:
 
 
 def load_config() -> dict[str, Any]:
-    if not CONFIG.exists():
+    # A scheduled run has no config.json, so it passes the same JSON in the LOL_CONFIG environment variable.
+    from_env = os.environ.get("LOL_CONFIG", "").strip()
+    if from_env:
+        try:
+            config = json.loads(from_env)
+        except json.JSONDecodeError as err:
+            raise SystemExit(f"LOL_CONFIG is not valid JSON: {err}") from None
+        if not isinstance(config, dict):
+            raise SystemExit("LOL_CONFIG must be a JSON object like config.example.json.")
+    elif not CONFIG.exists():
         raise SystemExit("config.json is missing. Copy config.example.json to config.json and edit it.")
-    config = read_json(CONFIG, {})
+    else:
+        config = read_json(CONFIG, {})
     riot_ids = [str(p).strip() for p in config.get("players", []) if str(p).strip()]
     bad = [p for p in riot_ids if "#" not in p or p.startswith("#") or p.endswith("#")]
     if bad:
