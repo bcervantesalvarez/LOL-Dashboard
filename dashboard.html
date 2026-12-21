@@ -245,6 +245,14 @@ tbody tr + tr td, tbody tr + tr th { border-top: 1px solid var(--grid); }
 .res { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 700; }
 .card a.more { display: inline-block; margin-top: 14px; color: var(--accent); text-decoration: none; font: 600 16px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
 .card a.more:hover, .card a.more:focus-visible { text-decoration: underline; }
+.deep .chart { margin-top: 6px; }
+.deep .chart text.lab { fill: var(--ink); font-size: 13.5px; }
+.deep .read { color: var(--ink); font-size: 15px; margin: 0 0 4px; }
+.deep .method { color: var(--ink-2); font-size: 13px; margin: 10px 0 0; line-height: 1.4; }
+.deep .key { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+.deep .key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--ink-2); }
+.deep .key i.f { background: var(--ink-2); }
+.deep .key i.ln { width: 18px; height: 0; border: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; vertical-align: 4px; }
 footer { color: var(--ink-2); font-size: 13.5px; padding: 30px 0 50px; }
 code { background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
 </style>
@@ -609,11 +617,195 @@ function renderProfile(P, i, per, ms) {
     <div class="tile w6"><h3>Personal bests in this view</h3><div class="rl">${records}</div></div>
     <div class="tile w6"><h3>By game mode</h3><div class="rl">${modeList.map(([q, v]) => `<div><span></span><div><b>${esc(q)}</b><small>${v.n} game${v.n === 1 ? "" : "s"} · ${f2(STAT.kda.f(v))} KDA</small>${meter(v.n / maxMode)}</div><div class="end"><b>${pct(v.w / v.n)}</b><small>win rate</small></div></div>`).join("")}</div></div>
     <div class="tile w6"><h3>Champion mastery</h3>${mast.length ? `<div class="rl">${mast.map(m => `<div>${champIcon(m.champ) || "<span></span>"}<div><b>${esc(champName(m.champ))}</b><small>Mastery ${m.level}</small>${meter(m.points / maxMast)}</div><div class="end"><b>${compact(m.points)}</b><small>points</small></div></div>`).join("")}</div>` : `<p class="cap">No mastery data yet. It appears after the next data refresh.</p>`}</div>
+    <div class="tile w12 deep"><h3>Deep stats</h3><p class="read">Five questions the community argues about, answered with this player's own games in the current view. Intervals are 95%. Hover any point for the numbers behind it.</p>
+      <p class="method">Read these as description, not proof. Several comparisons are made at once, so one small p-value on its own is weak evidence, and with fewer than about 100 games the intervals are wide.</p></div>
+    <div class="tile w6 deep"><h3>Which champions are really winning?</h3><p class="read" id="ds-champ-read"></p><div class="chart" id="ds-champ"></div>
+      <div class="key"><span><i class="f"></i>Shrunk estimate</span><span><i></i>Raw win rate</span><span><i class="ln"></i>Overall win rate</span></div>
+      <p class="method">Bars are Wilson intervals on the raw record. The filled point pulls each champion toward the player's overall win rate in proportion to how few games it has (beta-binomial prior fitted by method of moments). Champions with three or more games, ten most played.</p></div>
+    <div class="tile w6 deep"><h3>Early-game or late-game player?</h3><p class="read" id="ds-length-read"></p><div class="chart" id="ds-length"></div>
+      <p class="method">Points are win rates for games under 20, 20 to 25, 25 to 30, 30 to 35 and over 35 minutes with Wilson intervals; the curve is a logistic regression of win on game length. Summoner's Rift games only.</p></div>
+    <div class="tile w6 deep"><h3>Is tilt real?</h3><p class="read" id="ds-tilt-read"></p><div class="chart" id="ds-tilt"></div>
+      <div class="key"><span><i class="ln"></i>Overall win rate</span></div>
+      <p class="method">A session is a run of games each started within 60 minutes of the last one ending. The gap test is a two-proportion z-test; the Wald-Wolfowitz runs test uses every game in the view in order.</p></div>
+    <div class="tile w6 deep"><h3>What goes with winning?</h3><p class="read" id="ds-odds-read"></p><div class="chart" id="ds-odds"></div>
+      <div class="key"><span><i class="ln"></i>No association (odds ratio 1)</span></div>
+      <p class="method">Logistic regression of win on five standardized per-game rates, Wald intervals, log scale. These stats are partly a result of winning (a team that is ahead dies less and wards more), so this shows what a win looks like for this player, not what causes one. Summoner's Rift games only.</p></div>
+    <div class="tile w12 deep"><h3>Gold in, damage out</h3><p class="read" id="ds-eco-read"></p><div class="chart" id="ds-eco"></div>
+      <div class="key"><span><i class="f"></i>Win</span><span><i></i>Loss</span><span><i class="ln"></i>Damage share equal to gold share</span><span>Vertical axis: share of team damage to champions</span></div>
+      <p class="method">One point per game. Above the dashed line the player dealt a larger share of the team's damage than the share of gold they held. The solid line is a least-squares fit. Summoner's Rift games only.</p></div>
     <div class="tile w12"><h3>Recent games</h3><div class="scroll"><table><tbody>${rows.slice(-12).reverse().map(({ r, m }) => `<tr>
       <td><span class="res ${r.win ? "w" : "l"}">${r.win ? "W" : "L"}</span></td><td style="text-align:left">${champIcon(r.champ)} &nbsp;<b>${esc(champName(r.champ))}</b></td><td style="text-align:left">${esc(m.q)}<br><small style="color:var(--ink-2)">${when(m.t)}</small></td>
       <td><b>${r.k} / ${r.d} / ${r.a}</b><br><small style="color:var(--ink-2)">${f2((r.k + r.a) / Math.max(r.d, 1))} KDA</small></td><td>${r.cs} CS<br><small style="color:var(--ink-2)">${f1(r.cs / (m.dur / 60))} per min</small></td>
       <td>${int(r.dmg)}<br><small style="color:var(--ink-2)">damage</small></td><td>${r.vis}<br><small style="color:var(--ink-2)">vision</small></td><td>${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, "0")}</td></tr>`).join("")}</tbody></table></div></div>
   </div>`;
+  deepStats(p, rows, col, A);
+}
+/* ---- deep stats: small statistics toolkit ---- */
+const zcdf = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - q : q; };
+const pFromZ = z => 2 * (1 - zcdf(Math.abs(z)));
+const pText = p => p < 0.001 ? "p < 0.001" : "p = " + p.toFixed(p < 0.01 ? 3 : 2);
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+function wilson(w, n) {
+  if (!n) return [0, 1];
+  const z = 1.96, p = w / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+function inverse(M) {
+  const k = M.length, A = M.map((r, i) => [...r, ...r.map((_, j) => i === j ? 1 : 0)]);
+  for (let c = 0; c < k; c++) {
+    let piv = c;
+    for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    if (Math.abs(A[piv][c]) < 1e-12) return null;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    const d = A[c][c];
+    for (let j = 0; j < 2 * k; j++) A[c][j] /= d;
+    for (let r = 0; r < k; r++) if (r !== c) { const f = A[r][c]; if (f) for (let j = 0; j < 2 * k; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map(r => r.slice(k));
+}
+// Logistic regression by Newton steps. X has the intercept in column 0; the small ridge keeps it stable under near-separation.
+function logistic(X, y, ridge = 1e-3) {
+  const k = X[0].length; let b = Array(k).fill(0), cov = null;
+  for (let it = 0; it < 40; it++) {
+    const H = Array.from({ length: k }, () => Array(k).fill(0)), g = Array(k).fill(0);
+    X.forEach((x, i) => {
+      const mu = 1 / (1 + Math.exp(-x.reduce((s, v, j) => s + v * b[j], 0))), w = Math.max(mu * (1 - mu), 1e-9);
+      for (let a = 0; a < k; a++) { g[a] += x[a] * (y[i] - mu); for (let c = 0; c < k; c++) H[a][c] += w * x[a] * x[c]; }
+    });
+    for (let a = 1; a < k; a++) { H[a][a] += ridge; g[a] -= ridge * b[a]; }
+    cov = inverse(H);
+    if (!cov) return null;
+    const step = cov.map(r => r.reduce((s, v, j) => s + v * g[j], 0));
+    b = b.map((v, j) => v + step[j]);
+    if (Math.max(...step.map(Math.abs)) < 1e-9) break;
+  }
+  return { b, se: cov.map((r, j) => Math.sqrt(Math.max(r[j], 0))) };
+}
+const svgWrap = (W, H, label, g) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${g}</svg>`;
+// Horizontal interval plot: one row per item, a point estimate, an interval, an optional raw marker and a reference line.
+function forest(host, rows, o) {
+  const W = Math.max(host.clientWidth, 300), lw = Math.min(230, W * 0.42), rh = 30, top = 6, H = top + rows.length * rh + 28, [a, b] = o.domain;
+  const sx = v => lw + (Math.min(b, Math.max(a, v)) - a) / (b - a) * (W - lw - 14);
+  let g = "";
+  for (const t of o.ticks) g += `<line x1="${sx(t.v)}" x2="${sx(t.v)}" y1="${top}" y2="${H - 24}" stroke="var(--grid)"/><text x="${sx(t.v)}" y="${H - 8}" text-anchor="middle">${t.label}</text>`;
+  if (o.ref != null) g += `<line x1="${sx(o.ref)}" x2="${sx(o.ref)}" y1="${top}" y2="${H - 24}" stroke="var(--ink-2)" stroke-dasharray="4 4"/>`;
+  rows.forEach((r, i) => {
+    const y = top + i * rh + rh / 2;
+    g += `<g><title>${esc(r.tip)}</title><rect x="0" y="${y - rh / 2}" width="${W}" height="${rh}" fill="transparent"/><text class="lab" x="0" y="${y + 4}">${esc(r.label)}</text>
+      <line x1="${sx(r.lo)}" x2="${sx(r.hi)}" y1="${y}" y2="${y}" stroke="${o.color}" stroke-width="2" stroke-linecap="round"/>
+      ${r.raw != null ? `<circle cx="${sx(r.raw)}" cy="${y}" r="5" fill="var(--surface)" stroke="${o.color}" stroke-width="2"/>` : ""}
+      <circle cx="${sx(r.est)}" cy="${y}" r="5.5" fill="${o.color}" stroke="var(--surface)" stroke-width="2"/></g>`;
+  });
+  host.innerHTML = svgWrap(W, H, o.label, g);
+}
+const low = t => t.startsWith("CS") ? t : t[0].toLowerCase() + t.slice(1);
+const PCT_TICKS = [0, 0.25, 0.5, 0.75, 1].map(v => ({ v, label: pct(v) }));
+function deepStats(p, rows, col, A) {
+  const $d = id => document.getElementById(id), none = (id, msg) => { $d(id).innerHTML = `<p class="cap">${msg}</p>`; };
+  const overall = A.w / A.n, rift = rows.filter(({ r }) => r.pos), rw = rift.filter(({ r }) => r.win).length;
+
+  // 1. Champion win rates, shrunk toward the player's overall rate (beta-binomial, method of moments).
+  const by = new Map();
+  for (const { r } of rows) { const c = by.get(r.champ) || { n: 0, w: 0 }; c.n++; c.w += r.win ? 1 : 0; by.set(r.champ, c); }
+  const all = [...by], k = all.length;
+  const between = all.reduce((s, [, c]) => s + c.n * (c.w / c.n - overall) ** 2, 0) / A.n - overall * (1 - overall) * k / A.n;
+  const K = Math.min(60, Math.max(4, between > 1e-6 ? overall * (1 - overall) / between - 1 : 60));
+  const champs = all.filter(([, c]) => c.n >= 3).sort((x, y) => y[1].n - x[1].n).slice(0, 10);
+  if (champs.length < 2) none("ds-champ", "Needs at least two champions with three or more games in this view.");
+  else {
+    forest($d("ds-champ"), champs.map(([c, v]) => { const [lo, hi] = wilson(v.w, v.n), est = (v.w + K * overall) / (v.n + K);
+      return { label: `${champName(c)} (${v.n})`, est, raw: v.w / v.n, lo, hi, tip: `${champName(c)}: ${v.w} wins in ${v.n} games. Raw ${pct(v.w / v.n)}, shrunk ${pct(est)}, 95% interval ${pct(lo)} to ${pct(hi)}` }; }),
+      { domain: [0, 1], ticks: PCT_TICKS, ref: overall, color: col, label: "Champion win rates with intervals" });
+    const sure = champs.filter(([, v]) => wilson(v.w, v.n)[0] > 0.5).map(([c]) => champName(c)), bad = champs.filter(([, v]) => wilson(v.w, v.n)[1] < 0.5).map(([c]) => champName(c));
+    $d("ds-champ-read").textContent = (sure.length ? `Interval fully above 50%: ${sure.join(", ")}. ` : "No champion's interval clears 50% yet. ") + (bad.length ? `Fully below 50%: ${bad.join(", ")}. ` : "") + (K >= 60 ? "The spread between champions is no wider than sampling noise, so the shrunk estimates sit close to the overall rate." : `Prior weight ${K.toFixed(0)} games.`);
+  }
+
+  // 2. Game length: binned win rate with Wilson intervals and a logistic curve.
+  if (rift.length < 30 || rw < 8 || rift.length - rw < 8) none("ds-length", `Needs 30 Summoner's Rift games with at least 8 wins and 8 losses in this view. This view has ${rift.length} (${rw}W ${rift.length - rw}L).`);
+  else {
+    const mins = rift.map(({ m }) => m.dur / 60), y = rift.map(({ r }) => r.win ? 1 : 0), mbar = mean(mins);
+    const fit = logistic(mins.map(v => [1, (v - mbar) / 5]), y, 0), host = $d("ds-length");
+    const W = Math.max(host.clientWidth, 300), H = 280, m = { t: 14, r: 14, b: 34, l: 44 }, x0 = 15, x1 = 45;
+    const sx = v => m.l + (Math.min(x1, Math.max(x0, v)) - x0) / (x1 - x0) * (W - m.l - m.r), sy = v => m.t + (1 - v) * (H - m.t - m.b);
+    let g = "";
+    for (const t of PCT_TICKS) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t.v)}" y2="${sy(t.v)}" stroke="var(${t.v === 0.5 ? "--axis" : "--grid"})"/><text x="${m.l - 8}" y="${sy(t.v) + 4}" text-anchor="end">${t.label}</text>`;
+    for (let t = 15; t <= 45; t += 5) g += `<text x="${sx(t)}" y="${H - 12}" text-anchor="middle">${t}${t === 45 ? "+" : ""} min</text>`;
+    if (fit) { let d = ""; for (let t = x0; t <= x1; t += 0.5) d += `${t === x0 ? "M" : "L"}${sx(t).toFixed(1)},${sy(1 / (1 + Math.exp(-(fit.b[0] + fit.b[1] * (t - mbar) / 5)))).toFixed(1)}`; g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`; }
+    for (const [lo, hi] of [[0, 20], [20, 25], [25, 30], [30, 35], [35, 999]]) {
+      const set = rift.filter(({ m }) => m.dur / 60 >= lo && m.dur / 60 < hi), n = set.length, w = set.filter(({ r }) => r.win).length;
+      if (!n) continue;
+      const x = sx(mean(set.map(({ m }) => m.dur / 60))), [a, b] = wilson(w, n);
+      g += `<g><title>${lo ? lo : "Under 20"}${hi > 100 ? "+ minutes" : lo ? " to " + hi + " minutes" : " minutes"}: ${w} wins in ${n} games (${pct(w / n)}), 95% interval ${pct(a)} to ${pct(b)}</title><line x1="${x}" x2="${x}" y1="${sy(a)}" y2="${sy(b)}" stroke="var(--ink-2)" stroke-width="2" stroke-linecap="round"/><circle cx="${x}" cy="${sy(w / n)}" r="6" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/><text x="${x}" y="${Math.max(12, sy(b) - 6)}" text-anchor="middle">n=${n}</text></g>`;
+    }
+    host.innerHTML = svgWrap(W, H, "Win rate by game length", g);
+    if (fit) { const or = Math.exp(fit.b[1]), lo = Math.exp(fit.b[1] - 1.96 * fit.se[1]), hi = Math.exp(fit.b[1] + 1.96 * fit.se[1]);
+      $d("ds-length-read").textContent = `Each extra 5 minutes multiplies the odds of winning by ${or.toFixed(2)} (95% CI ${lo.toFixed(2)} to ${hi.toFixed(2)}, ${pText(pFromZ(fit.b[1] / fit.se[1]))}). ${rift.length} games, median ${[...mins].sort((a, b) => a - b)[Math.floor(mins.length / 2)].toFixed(0)} minutes.`; }
+  }
+
+  // 3. Tilt check: win rate conditional on the previous result within a session, plus a runs test on the whole sequence.
+  const seq = rows.map(({ r, m }) => ({ win: r.win, t: m.t, end: m.t + m.dur * 1000 })), cond = { w: [0, 0], l: [0, 0], ll: [0, 0], first: [0, 0] };
+  seq.forEach((gm, i) => {
+    const prev = seq[i - 1], same = prev && gm.t - prev.end <= 36e5, tally = c => { c[1]++; c[0] += gm.win ? 1 : 0; };
+    if (!same) return tally(cond.first);
+    tally(prev.win ? cond.w : cond.l);
+    const p2 = seq[i - 2];
+    if (!prev.win && p2 && !p2.win && prev.t - p2.end <= 36e5) tally(cond.ll);
+  });
+  const tiltRows = [["After a win", cond.w], ["After a loss", cond.l], ["After 2+ losses in a row", cond.ll], ["First game of a session", cond.first]].filter(([, c]) => c[1] >= 5);
+  if (A.n < 30 || tiltRows.length < 2) none("ds-tilt", "Needs 30 games in this view, with at least five played back to back.");
+  else {
+    forest($d("ds-tilt"), tiltRows.map(([label, [w, n]]) => { const [lo, hi] = wilson(w, n); return { label: `${label} (${n})`, est: w / n, lo, hi, tip: `${label}: ${w} wins in ${n} games (${pct(w / n)}), 95% interval ${pct(lo)} to ${pct(hi)}` }; }),
+      { domain: [0, 1], ticks: PCT_TICKS, ref: overall, color: col, label: "Win rate by previous result" });
+    const n1 = A.w, n2 = A.n - A.w, runs = seq.reduce((s, gm, i) => s + (i === 0 || gm.win !== seq[i - 1].win ? 1 : 0), 0);
+    const mu = 2 * n1 * n2 / A.n + 1, v = 2 * n1 * n2 * (2 * n1 * n2 - A.n) / (A.n * A.n * (A.n - 1)), z = (runs - mu) / Math.sqrt(v);
+    const [aw, an] = cond.w, [lw, ln] = cond.l, pool = (aw + lw) / (an + ln), zd = an && ln ? (aw / an - lw / ln) / Math.sqrt(pool * (1 - pool) * (1 / an + 1 / ln)) : NaN;
+    $d("ds-tilt-read").textContent = (isFinite(zd) ? `After a win ${pct(aw / an)}, after a loss ${pct(lw / ln)}: a gap of ${((aw / an - lw / ln) * 100).toFixed(0)} points (${pText(pFromZ(zd))}). ` : "")
+      + `Runs test: ${runs} runs against ${mu.toFixed(1)} expected if games were independent (z = ${z.toFixed(2)}, ${pText(pFromZ(z))}); ${z < -1.96 ? "results cluster into streaks more than chance would give." : z > 1.96 ? "results alternate more than chance would give." : "no evidence of streakiness beyond chance."}`;
+  }
+
+  // 4. What goes with winning: logistic regression on standardized per-game rates, Summoner's Rift games only.
+  const feats = [["Deaths per 10 min", ({ r, m }) => r.d / (m.dur / 600), f1], ["Kill participation", ({ r }) => (r.k + r.a) / Math.max(1, r.tk), pct], ["CS per minute", ({ r, m }) => r.cs / (m.dur / 60), f1],
+    ["Vision score per minute", ({ r, m }) => r.vis / (m.dur / 60), f2], ["Share of team damage", ({ r }) => r.dmg / Math.max(1, r.tdmg), pct]]
+    .map(([label, f, fmt]) => { const v = rift.map(f); return { label, v, fmt, m: v.length ? mean(v) : 0, s: v.length ? sd(v) : 0 }; }).filter(f => f.s > 1e-9);
+  const need = 10 * feats.length;
+  if (rift.length < 60 || Math.min(rw, rift.length - rw) < need / 2 || feats.length < 2) none("ds-odds", `Needs 60 Summoner's Rift games with at least ${need / 2} wins and ${need / 2} losses in this view. This view has ${rift.length} (${rw}W ${rift.length - rw}L).`);
+  else {
+    const fit = logistic(rift.map((_, i) => [1, ...feats.map(f => (f.v[i] - f.m) / f.s)]), rift.map(({ r }) => r.win ? 1 : 0));
+    if (!fit) none("ds-odds", "The model could not be fitted on this view.");
+    else {
+      const res = feats.map((f, j) => ({ f, b: fit.b[j + 1], se: fit.se[j + 1] })), L = Math.log;
+      forest($d("ds-odds"), res.map(({ f, b, se }) => ({ label: `${f.label} (SD ${f.fmt(f.s)})`, est: b, lo: b - 1.96 * se, hi: b + 1.96 * se,
+        tip: `${f.label}: odds ratio ${Math.exp(b).toFixed(2)} per +1 SD (95% CI ${Math.exp(b - 1.96 * se).toFixed(2)} to ${Math.exp(b + 1.96 * se).toFixed(2)}, ${pText(pFromZ(b / se))}). Mean ${f.fmt(f.m)}, SD ${f.fmt(f.s)}` })),
+        { domain: [L(1 / 8), L(8)], ticks: [0.125, 0.25, 0.5, 1, 2, 4, 8].map(v => ({ v: L(v), label: v < 1 ? "÷" + 1 / v : "×" + v })), ref: 0, color: col, label: "Odds ratios for winning" });
+      const top = [...res].sort((x, y) => Math.abs(y.b / y.se) - Math.abs(x.b / x.se))[0];
+      let tie = { r: 0 };
+      feats.forEach((fa, a) => feats.forEach((fb, b) => {
+        if (b <= a) return;
+        const r = fa.v.reduce((t, v, i) => t + (v - fa.m) * (fb.v[i] - fb.m), 0) / ((fa.v.length - 1) * fa.s * fb.s);
+        if (Math.abs(r) > Math.abs(tie.r)) tie = { r, a: fa.label, b: fb.label };
+      }));
+      $d("ds-odds-read").textContent = `Strongest signal: ${low(top.f.label)}. One standard deviation more (${top.f.fmt(top.f.s)}) multiplies the odds of a win by ${Math.exp(top.b).toFixed(2)}, holding the other ${feats.length - 1} fixed (${pText(pFromZ(top.b / top.se))}). ${rift.length} games.`
+        + (Math.abs(tie.r) >= 0.7 ? ` Caution: ${low(tie.a)} and ${low(tie.b)} move together here (r = ${tie.r.toFixed(2)}), usually from mixing roles, so their separate bars are unstable. Filter to one mode or role-heavy stretch for a cleaner read.` : "");
+    }
+  }
+
+  // 5. Gold share against damage share: the resource-efficiency view used for pro players.
+  const eco = rift.filter(({ r }) => r.tgold > 0 && r.tdmg > 0).map(x => ({ ...x, gx: x.r.gold / x.r.tgold, dy: x.r.dmg / x.r.tdmg }));
+  if (eco.length < 20) none("ds-eco", `Needs 20 Summoner's Rift games in this view. This view has ${eco.length}.`);
+  else {
+    const host = $d("ds-eco"), W = Math.max(host.clientWidth, 300), H = 300, m = { t: 12, r: 14, b: 36, l: 44 }, top = Math.min(1, Math.ceil(Math.max(...eco.map(e => Math.max(e.gx, e.dy))) * 20 + 1) / 20);
+    const sx = v => m.l + v / top * (W - m.l - m.r), sy = v => m.t + (1 - v / top) * (H - m.t - m.b);
+    let g = "";
+    for (let t = 0; t <= top + 1e-9; t += top > 0.5 ? 0.2 : 0.1) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${sy(t) + 4}" text-anchor="end">${pct(t)}</text><text x="${sx(t)}" y="${H - 18}" text-anchor="middle">${pct(t)}</text>`;
+    g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 2}" text-anchor="middle">Share of team gold</text><line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(top)}" y2="${sy(top)}" stroke="var(--ink-2)" stroke-dasharray="4 4"/>`;
+    const xs = eco.map(e => e.gx), ys = eco.map(e => e.dy), mx = mean(xs), my = mean(ys), sxx = xs.reduce((s, v) => s + (v - mx) ** 2, 0), slope = sxx ? xs.reduce((s, v, i) => s + (v - mx) * (ys[i] - my), 0) / sxx : 0, lo = Math.min(...xs), hi = Math.max(...xs);
+    g += `<line x1="${sx(lo)}" y1="${sy(my + slope * (lo - mx))}" x2="${sx(hi)}" y2="${sy(my + slope * (hi - mx))}" stroke="${col}" stroke-width="2"/>`;
+    for (const e of eco) g += `<circle cx="${sx(e.gx).toFixed(1)}" cy="${sy(e.dy).toFixed(1)}" r="4.5" fill="${e.r.win ? col : "var(--surface)"}" fill-opacity="${e.r.win ? 0.85 : 1}" stroke="${e.r.win ? "var(--surface)" : col}" stroke-width="${e.r.win ? 1 : 1.8}"><title>${esc(champName(e.r.champ))}, ${e.r.win ? "win" : "loss"}, ${day(e.m.t)}: ${pct(e.gx)} of team gold, ${pct(e.dy)} of team damage</title></circle>`;
+    host.innerHTML = svgWrap(W, H, "Share of team damage against share of team gold", g);
+    const diff = eco.map(e => e.dy - e.gx), md = mean(diff), se = sd(diff) / Math.sqrt(diff.length), r = slope * Math.sqrt(sxx / ys.reduce((s, v) => s + (v - my) ** 2, 0));
+    $d("ds-eco-read").textContent = `Damage share minus gold share averages ${md >= 0 ? "+" : ""}${(md * 100).toFixed(1)} points (95% CI ${((md - 1.96 * se) * 100).toFixed(1)} to ${((md + 1.96 * se) * 100).toFixed(1)}): ${md - 1.96 * se > 0 ? "more damage than their gold share would predict." : md + 1.96 * se < 0 ? "less damage than their gold share, typical of supports and tanks." : "damage in line with gold."} Correlation r = ${r.toFixed(2)}, ${eco.length} games.`;
+  }
 }
 function renderModes(P, vis) {
   const modes = new Map();

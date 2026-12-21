@@ -55,7 +55,7 @@ class SummarizeMatch(unittest.TestCase):
         self.assertEqual((out["q"], out["qg"], out["dur"]), ("Ranked Solo", "solo", 1800))
         self.assertEqual([r["p"] for r in out["rows"]], [0, 1])
         me = out["rows"][0]
-        self.assertEqual((me["tk"], me["td"], me["tdmg"]), (8, 8, 40000))
+        self.assertEqual((me["tk"], me["td"], me["tdmg"], me["tgold"]), (8, 8, 40000, 22000))
         self.assertEqual((me["cs"], me["solo"], me["pings"]), (160, 2, 7))
 
     def test_skips_remakes_and_strangers(self):

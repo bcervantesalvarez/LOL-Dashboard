@@ -67,7 +67,7 @@ def build(ddragon_version: str) -> dict[str, Any]:
                     "dmg": round(team_damage * rng.uniform(0.12, 0.32) * (0.45 if support else 1) * (0.7 + skill * 0.6)),
                     "taken": round(minutes * rng.uniform(500, 1100)),
                     "vis": round(minutes * (rng.uniform(1.8, 3.0) if support else rng.uniform(0.4, 1.3)) * (0 if group == "aram" else 1)),
-                    "lvl": min(18, round(minutes / 2.2) + 3), "tk": team_kills, "td": team_deaths, "tdmg": team_damage,
+                    "lvl": min(18, round(minutes / 2.2) + 3), "tk": team_kills, "td": team_deaths, "tdmg": team_damage, "tgold": round(minutes * rng.uniform(1750, 2150)),
                     "solo": rng.randint(0, 3) if not support else 0, "fb": rng.random() < 0.1,
                     "dbl": rng.randint(0, 2) if kills >= 5 else 0, "tri": triple,
                     "quad": 1 if triple and rng.random() < 0.2 else 0,

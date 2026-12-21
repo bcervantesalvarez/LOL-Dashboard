@@ -123,10 +123,11 @@ def summarize_match(match: dict[str, Any], player_index: dict[str, int]) -> dict
 
     totals: dict[int, dict[str, int]] = {}
     for p in participants:
-        t = totals.setdefault(team_of(p), {"k": 0, "d": 0, "dmg": 0})
+        t = totals.setdefault(team_of(p), {"k": 0, "d": 0, "dmg": 0, "gold": 0})
         t["k"] += int(p.get("kills", 0))
         t["d"] += int(p.get("deaths", 0))
         t["dmg"] += int(p.get("totalDamageDealtToChampions", 0))
+        t["gold"] += int(p.get("goldEarned", 0))
 
     rows = []
     for p in participants:
@@ -153,6 +154,7 @@ def summarize_match(match: dict[str, Any], player_index: dict[str, int]) -> dict
             "tk": totals[team]["k"],
             "td": totals[team]["d"],
             "tdmg": totals[team]["dmg"],
+            "tgold": totals[team]["gold"],
             "solo": int(challenges.get("soloKills", 0)),
             "fb": bool(p.get("firstBloodKill")),
             "dbl": int(p.get("doubleKills", 0)),
