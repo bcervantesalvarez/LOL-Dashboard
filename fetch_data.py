@@ -83,7 +83,7 @@ def load_config() -> dict[str, Any]:
         log.warning("More than %d players: the extras share one gray on the charts.", MAX_COLORS)
     config["players"] = riot_ids
     config["platform"] = str(config.get("platform", "na1")).lower()
-    config["matches_per_player"] = max(1, min(int(config.get("matches_per_player", 40)), 500))
+    config["matches_per_player"] = max(1, min(int(config.get("matches_per_player", 200)), 1000))
     return config
 
 
@@ -93,6 +93,18 @@ def latest_ddragon_version() -> str:
             return json.loads(r.read().decode("utf-8"))[0]
     except Exception:  # icons are a nicety; never fail the run over them
         return ""
+
+
+def champion_names(version: str) -> dict[int, str]:
+    """Numeric champion id -> Data Dragon name, for the mastery list."""
+    if not version:
+        return {}
+    try:
+        url = f"https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json"
+        with urllib.request.urlopen(url, timeout=20) as r:
+            return {int(c["key"]): c["id"] for c in json.loads(r.read().decode("utf-8"))["data"].values()}
+    except Exception:
+        return {}
 
 
 def resolve_players(client: RiotClient, riot_ids: list[str]) -> list[dict[str, Any]]:
@@ -180,14 +192,25 @@ def run_live() -> None:
         on_wait=lambda s: log.info("Rate limit reached, waiting %d seconds", round(s)),
     )
     now_ms = int(time.time() * 1000)
+    version = latest_ddragon_version()
+    names = champion_names(version)
     players = resolve_players(client, config["players"])
     for player in players:
         player["rank"] = stats.rank_summary(client.league_entries(player["puuid"]))
+        try:
+            profile = client.summoner(player["puuid"])
+            player["icon"], player["level"] = profile.get("profileIconId"), profile.get("summonerLevel")
+        except RiotNotFound:  # the picture and level are decoration only
+            player["icon"], player["level"] = None, None
+        try:
+            player["mastery"] = stats.mastery_summary(client.top_masteries(player["puuid"], 10), names)
+        except RiotNotFound:
+            player["mastery"] = []
     history = record_ranks(players, now_ms)
     download_matches(client, players, config["matches_per_player"])
     dataset = stats.build_dataset(
         players, cached_matches(), history,
-        {"generatedAt": now_ms, "platform": config["platform"], "ddragon": latest_ddragon_version(), "demo": False},
+        {"generatedAt": now_ms, "platform": config["platform"], "ddragon": version, "demo": False},
     )
     publish(dataset)
 

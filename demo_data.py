@@ -73,6 +73,10 @@ def build(ddragon_version: str) -> dict[str, Any]:
                     "quad": 1 if triple and rng.random() < 0.2 else 0,
                     "penta": 1 if triple and rng.random() < 0.05 else 0,
                     "dead": round(deaths * rng.uniform(18, 42)), "pings": rng.randint(8, 70) + (60 if i == 0 else 0),
+                    "obj": round(minutes * rng.uniform(80, 520)), "turrets": rng.randint(0, 5), "pinks": rng.randint(0, 6 if support else 3),
+                    "wk": rng.randint(0, 9), "cc": rng.randint(4, 45), "heal": rng.randint(2000, 14000) if support else rng.randint(0, 900),
+                    "steals": 1 if rng.random() < 0.03 else 0, "spree": min(kills, rng.randint(0, 7)),
+                    "cs10": 12 if support else rng.randint(52, 84), "sshit": rng.randint(5, 60), "ssdodge": rng.randint(5, 50),
                 })
             matches.append({"id": f"DEMO_{len(matches) + 1}", "t": clock - (game + 1) * 2_700_000,
                             "dur": round(minutes * 60), "q": label, "qg": group, "rows": rows})
@@ -90,7 +94,9 @@ def build(ddragon_version: str) -> dict[str, Any]:
             division = ["IV", "III", "II", "I"][(score % 400) // 100]
             ranks[queue] = {"tier": tier, "rank": division, "lp": score % 100,
                             "wins": rng.randint(30, 90), "losses": rng.randint(30, 90), "score": score}
-        players.append({"name": name, "tag": "DEMO", "rank": ranks})
+        players.append({"name": name, "tag": "DEMO", "rank": ranks, "icon": 7 + i * 5, "level": rng.randint(60, 400),
+                        "mastery": [{"champ": c, "level": rng.randint(5, 30), "points": int(p), "last": now - rng.randint(1, 60) * DAY_MS}
+                                    for c, p in zip(CHAMPS[PLAYERS[i][3]], sorted((rng.uniform(2e4, 6e5) for _ in range(5)), reverse=True))]})
     history.sort(key=lambda h: h["t"])
     return {
         "meta": {"generatedAt": now, "platform": "na1", "ddragon": ddragon_version, "demo": True, "matchCount": len(matches)},

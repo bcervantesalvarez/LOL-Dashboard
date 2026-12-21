@@ -80,8 +80,21 @@ class SummarizeMatch(unittest.TestCase):
 class QueueNames(unittest.TestCase):
     def test_unknown_arena_queue_is_named_arena(self):
         self.assertEqual(stats.queue_info(1750, "CHERRY"), ("Arena", "other"))
-        self.assertEqual(stats.queue_info(9999, "ARAM"), ("Aram", "aram"))
+        self.assertEqual(stats.queue_info(9999, "ARAM"), ("ARAM", "aram"))
+        self.assertEqual(stats.queue_info(9999, "SOME_NEW_MODE"), ("Some New Mode", "other"))
+        self.assertEqual(stats.queue_info(2400, "KIWI"), ("ARAM: Mayhem", "aram"))
+        self.assertEqual(stats.queue_info(1750, "CHERRY"), ("Arena", "other"))
         self.assertEqual(stats.queue_info(420, "CLASSIC"), ("Ranked Solo", "solo"))
+
+
+class Mastery(unittest.TestCase):
+    def test_names_and_orders_by_points(self):
+        out = stats.mastery_summary(
+            [{"championId": 1, "championLevel": 5, "championPoints": 100}, {"championId": 2, "championPoints": 900},
+             {"championId": 999, "championPoints": 5000}],
+            {1: "Annie", 2: "Olaf"},
+        )
+        self.assertEqual([(m["champ"], m["points"]) for m in out], [("Olaf", 900), ("Annie", 100)])
 
 
 class BuildDataset(unittest.TestCase):
@@ -93,6 +106,7 @@ class BuildDataset(unittest.TestCase):
         history = [{"t": 5, "id": "me#na1", "q": "solo", "score": 900}, {"t": 1, "id": "Gone#NA1", "q": "solo", "score": 1}]
         out = stats.build_dataset(players, [late, early], history, {"demo": False})
         self.assertNotIn("puuid", out["players"][0])
+        self.assertEqual(set(out["players"][0]), {"name", "tag", "rank", "icon", "level", "mastery"})
         self.assertLess(out["matches"][0]["t"], out["matches"][1]["t"])
         self.assertEqual(out["rankHistory"], [{"t": 5, "p": 0, "q": "solo", "s": 900}])
 

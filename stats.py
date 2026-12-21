@@ -10,24 +10,41 @@ DIVISIONS = {"IV": 0, "III": 1, "II": 2, "I": 3}
 APEX_TIERS = {"MASTER", "GRANDMASTER", "CHALLENGER"}
 APEX_BASE = len(TIERS) * 400
 
-# queueId -> (label, filter group)
+# queueId -> (label, group). Labels follow Riot's published queue list
+# (static.developer.riotgames.com/docs/lol/queues.json), shortened.
 QUEUES = {
-    420: ("Ranked Solo", "solo"),
-    440: ("Ranked Flex", "flex"),
-    400: ("Normal Draft", "normal"),
-    430: ("Normal Blind", "normal"),
-    480: ("Swiftplay", "normal"),
-    490: ("Quickplay", "normal"),
-    450: ("ARAM", "aram"),
-    700: ("Clash", "other"),
-    720: ("ARAM Clash", "aram"),
-    900: ("URF", "other"),
-    1900: ("URF", "other"),
-    1020: ("One for All", "other"),
-    1300: ("Nexus Blitz", "other"),
-    1700: ("Arena", "other"),
-    1710: ("Arena", "other"),
     0: ("Custom", "other"),
+    72: ("Snowdown Showdown", "other"), 73: ("Snowdown Showdown", "other"),
+    75: ("Hexakill", "other"), 98: ("Hexakill", "other"),
+    76: ("URF", "other"), 900: ("ARURF", "other"), 1010: ("Snow ARURF", "other"), 1900: ("URF", "other"),
+    78: ("One for All: Mirror", "other"), 1020: ("One for All", "other"),
+    83: ("Co-op vs AI URF", "bots"),
+    100: ("ARAM", "aram"), 450: ("ARAM", "aram"), 720: ("ARAM Clash", "aram"), 2400: ("ARAM: Mayhem", "aram"),
+    310: ("Nemesis", "other"), 313: ("Black Market Brawlers", "other"),
+    317: ("Definitely Not Dominion", "other"), 325: ("All Random", "other"),
+    400: ("Normal Draft", "normal"), 430: ("Normal Blind", "normal"),
+    480: ("Swiftplay", "normal"), 490: ("Quickplay", "normal"),
+    420: ("Ranked Solo", "solo"), 440: ("Ranked Flex", "flex"),
+    600: ("Blood Hunt Assassin", "other"), 610: ("Dark Star: Singularity", "other"),
+    700: ("Clash", "other"),
+    820: ("Co-op vs AI", "bots"), 870: ("Co-op vs AI", "bots"), 880: ("Co-op vs AI", "bots"), 890: ("Co-op vs AI", "bots"),
+    910: ("Ascension", "other"), 920: ("Legend of the Poro King", "other"), 940: ("Nexus Siege", "other"),
+    950: ("Doom Bots", "bots"), 960: ("Doom Bots", "bots"),
+    980: ("Star Guardian Invasion", "other"), 990: ("Star Guardian Invasion", "other"),
+    1000: ("PROJECT: Hunters", "other"),
+    1030: ("Odyssey Extraction", "other"), 1040: ("Odyssey Extraction", "other"), 1050: ("Odyssey Extraction", "other"),
+    1060: ("Odyssey Extraction", "other"), 1070: ("Odyssey Extraction", "other"),
+    1300: ("Nexus Blitz", "other"), 1400: ("Ultimate Spellbook", "other"),
+    1700: ("Arena", "other"), 1710: ("Arena", "other"), 1750: ("Arena", "other"),
+    1810: ("Swarm", "other"), 1820: ("Swarm", "other"), 1830: ("Swarm", "other"), 1840: ("Swarm", "other"),
+    2000: ("Tutorial", "bots"), 2010: ("Tutorial", "bots"), 2020: ("Tutorial", "bots"),
+    2300: ("Brawl", "other"),
+}
+# Used when Riot adds a queue id this table does not know yet.
+MODE_NAMES = {
+    "CLASSIC": "Summoner's Rift", "ARAM": "ARAM", "CHERRY": "Arena", "URF": "URF", "ARURF": "ARURF",
+    "ONEFORALL": "One for All", "NEXUSBLITZ": "Nexus Blitz", "ULTBOOK": "Ultimate Spellbook",
+    "STRAWBERRY": "Swarm", "SWIFTPLAY": "Swiftplay", "BRAWL": "Brawl", "TUTORIAL": "Tutorial",
 }
 RANK_QUEUES = {"RANKED_SOLO_5x5": "solo", "RANKED_FLEX_SR": "flex"}
 REMAKE_SECONDS = 300
@@ -61,12 +78,20 @@ def rank_summary(entries: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any] 
     return out
 
 
+def mastery_summary(entries: Iterable[dict[str, Any]], champion_names: dict[int, str]) -> list[dict[str, Any]]:
+    """champion-mastery-v4 entries -> [{'champ', 'level', 'points', 'last'}], highest points first."""
+    out = [
+        {"champ": champion_names[int(e["championId"])], "level": int(e.get("championLevel", 0)),
+         "points": int(e.get("championPoints", 0)), "last": int(e.get("lastPlayTime", 0))}
+        for e in entries if int(e.get("championId", -1)) in champion_names
+    ]
+    return sorted(out, key=lambda m: -m["points"])
+
+
 def queue_info(queue_id: int, game_mode: str) -> tuple[str, str]:
     if queue_id in QUEUES:
         return QUEUES[queue_id]
-    if game_mode == "CHERRY":  # Riot's internal name for Arena; its queue ids change between runs
-        return ("Arena", "other")
-    label = (game_mode or "Other").replace("_", " ").title()
+    label = MODE_NAMES.get(game_mode) or (game_mode or "Other").replace("_", " ").title()
     return (label, "aram" if game_mode == "ARAM" else "other")
 
 
@@ -136,6 +161,17 @@ def summarize_match(match: dict[str, Any], player_index: dict[str, int]) -> dict
             "penta": int(p.get("pentaKills", 0)),
             "dead": int(p.get("totalTimeSpentDead", 0)),
             "pings": sum(int(v) for k, v in p.items() if k.endswith("Pings") and isinstance(v, int)),
+            "obj": int(p.get("damageDealtToObjectives", 0)),
+            "turrets": int(p.get("turretTakedowns", 0)),
+            "pinks": int(p.get("visionWardsBoughtInGame", 0)),
+            "wk": int(p.get("wardsKilled", 0)),
+            "cc": int(p.get("timeCCingOthers", 0)),
+            "heal": int(p.get("totalHealsOnTeammates", 0)) + int(p.get("totalDamageShieldedOnTeammates", 0)),
+            "steals": int(p.get("objectivesStolen", 0)),
+            "spree": int(p.get("largestKillingSpree", 0)),
+            "cs10": round(float(challenges.get("laneMinionsFirst10Minutes", 0)) + float(challenges.get("jungleCsBefore10Minutes", 0))),
+            "sshit": int(challenges.get("skillshotsHit", 0)),
+            "ssdodge": int(challenges.get("skillshotsDodged", 0)),
         })
     if not rows:
         return None
@@ -169,7 +205,11 @@ def build_dataset(
     history.sort(key=lambda h: h["t"])
     return {
         "meta": {**meta, "matchCount": len(matches)},
-        "players": [{"name": p["name"], "tag": p["tag"], "rank": p["rank"]} for p in players],
+        "players": [
+            {"name": p["name"], "tag": p["tag"], "rank": p["rank"], "icon": p.get("icon"), "level": p.get("level"),
+             "mastery": p.get("mastery", [])}
+            for p in players
+        ],
         "matches": matches,
         "rankHistory": history,
     }

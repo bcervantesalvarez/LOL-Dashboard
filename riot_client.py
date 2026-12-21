@@ -110,6 +110,14 @@ class RiotClient:
     def match(self, match_id: str) -> dict[str, Any]:
         return self._get(self.region, f"/lol/match/v5/matches/{match_id}")
 
+    def summoner(self, puuid: str) -> dict[str, Any]:
+        return self._get(self.platform, f"/lol/summoner/v4/summoners/by-puuid/{puuid}")
+
+    def top_masteries(self, puuid: str, count: int = 10) -> list[dict[str, Any]]:
+        return self._get(
+            self.platform, f"/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top", {"count": count}
+        )
+
     def league_entries(self, puuid: str) -> list[dict[str, Any]]:
         return self._get(self.platform, f"/lol/league/v4/entries/by-puuid/{puuid}")
 

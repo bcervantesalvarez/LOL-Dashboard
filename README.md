@@ -1,6 +1,6 @@
 # LOL Dashboard
 
-A dashboard for a group of friends who play League of Legends together. A Python script pulls everyone's recent games and current rank from the Riot Games API, and `dashboard.html` turns them into a scoreboard, awards, charts over time, a head-to-head table, duo and party-size win rates, and a recent games list.
+A dashboard for a group of friends who play League of Legends together. A Python script pulls everyone's games, rank, profile and champion mastery from the Riot Games API, and `dashboard.html` turns them into player cards, stat leaders, a game mode breakdown, charts over time, a head-to-head matchup, duo and party-size win rates, a recent games list, and a full profile page for each player.
 
 ## What you need
 
@@ -23,11 +23,27 @@ A dashboard for a group of friends who play League of Legends together. A Python
 
 To see the layout before any of that, run `python fetch_data.py --demo`. It fills the dashboard with made-up players and games.
 
+## Adding players
+
+Type a Riot ID and the script checks it with Riot before touching the list:
+
+```
+python add_player.py "Name#TAG"
+```
+
+- Found: the player is added to the end of the list in `config.json`.
+- Not found: it says so, the list stays as it was, and the command ends with an error.
+- Several at once: `python add_player.py "One#TAG" "Two#TAG"`.
+- No arguments: it shows the current list and asks for names to add.
+- `python add_player.py --remove "Name#TAG"` takes a player off the list.
+
+Then run `python fetch_data.py` to pull their games.
+
 ## Refreshing
 
-Run `python fetch_data.py` again whenever you want new games. Downloaded games are kept in `data/cache`, so only new ones are fetched and your history keeps growing past what one request returns. `matches_per_player` in `config.json` (default 40) is how far back each run looks for each player.
+Run `python fetch_data.py` again whenever you want new games. Downloaded games are kept in `data/cache`, so only new ones are fetched and your history keeps growing past what one request returns. `matches_per_player` in `config.json` (default 200, up to 1000) is how far back each run looks for each player. Riot keeps roughly two years of match history.
 
-The first run is the slow one. A development key allows 100 requests every two minutes, so 200 new games takes about five minutes. The script waits on its own and says so.
+The first run is the slow one. A development key allows 100 requests every two minutes, so a new player with 200 games takes about five minutes. A daily refresh after that only downloads the day's games. The script waits on its own and says so.
 
 Riot reports only a player's current rank, not past ranks. Each run saves the rank it sees, and the "Ranked climb" chart is drawn from those saved points. Refresh every day or two if you want that line to mean something.
 
@@ -39,6 +55,8 @@ Riot's rules for development and personal keys cover private use by you and a sm
 
 ## What is counted
 
+- Every game mode Riot returns is included and named (ranked, normals, ARAM, Arena, Clash, URF, rotating modes). Use the Mode filter or the Game modes table to compare like with like; CS and vision mean little in ARAM and Arena.
+- Champion mastery is lifetime mastery on the account, so the filters do not change it.
 - Remakes and games under five minutes are left out.
 - Win rate, KDA and the rest cover only the games in the current filter (queue, period, games together).
 - "Games together" means two or more listed players on the same team.
@@ -50,6 +68,7 @@ Riot's rules for development and personal keys cover private use by you and a sm
 | File | Purpose |
 |---|---|
 | `fetch_data.py` | Run this. Downloads, caches, and rebuilds the dashboard data. |
+| `add_player.py` | Adds or removes players after checking the Riot ID with Riot. |
 | `riot_client.py` | Riot API calls, rate limiting, error messages. |
 | `stats.py` | Turns raw match data into the rows the page reads. |
 | `demo_data.py` | Made-up data for `--demo`. |
