@@ -253,6 +253,14 @@ tbody tr + tr td, tbody tr + tr th { border-top: 1px solid var(--grid); }
 .deep .key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--ink-2); }
 .deep .key i.f { background: var(--ink-2); }
 .deep .key i.ln { width: 18px; height: 0; border: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; vertical-align: 4px; }
+.games tbody.daystamp th { text-align: left; padding: 24px 10px 0; border: 0; font: 700 italic 21px var(--font-head); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.games tbody.daystamp th span { font: 400 14px var(--font-body); letter-spacing: 0; text-transform: none; color: var(--ink-2); margin-left: 10px; }
+.cal text { font-family: var(--font-body); font-size: 11.5px; fill: var(--ink-2); }
+.calkey { display: flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: 13px; margin-top: 8px; flex-wrap: wrap; }
+.calkey i { width: 13px; height: 13px; border-radius: 2px; display: inline-block; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-top: 18px; }
+.facts b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.facts small { color: var(--ink-2); font-size: 13.5px; }
 footer { color: var(--ink-2); font-size: 13.5px; padding: 30px 0 50px; }
 code { background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
 </style>
@@ -262,7 +270,7 @@ code { background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
   <h1>LOL <span>Dashboard</span></h1>
   <p id="meta">Who is carrying, who is feeding, and who should stop queueing.</p>
   <div class="kpis" id="kpis"></div>
-  <nav class="jump" aria-label="Sections"><a href="#s-cards">Players</a><a href="#s-leaders">Leaders</a><a href="#s-modes">Game modes</a><a href="#s-mastery">Mastery</a><a href="#s-time">Over time</a><a href="#s-h2h">Head to head</a><a href="#s-together">Together</a><a href="#s-games">Recent games</a></nav>
+  <nav class="jump" aria-label="Sections"><a href="#s-cards">Players</a><a href="#s-leaders">Leaders</a><a href="#s-modes">Game modes</a><a href="#s-when">When we play</a><a href="#s-mastery">Mastery</a><a href="#s-time">Over time</a><a href="#s-h2h">Head to head</a><a href="#s-together">Together</a><a href="#s-games">Recent games</a></nav>
   <div id="demo" class="demo" hidden>Sample data. These players and games are made up so you can see the layout. Add your Riot IDs and API key, run <code>python fetch_data.py</code>, and this turns into your group's real games.</div>
 </div></header>
 
@@ -292,6 +300,15 @@ code { background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
 <section id="s-modes"><h2>Game modes</h2><p>Win rate, games and KDA in every mode each player has played. Click a mode to filter the whole page to it; click it again to go back to all modes.</p>
   <div class="panel scroll"><table class="duo modes" id="modes"></table></div></section>
 
+<section id="s-when"><h2>When we play</h2><p>Games by date, weekday and time of day, for the players and filters selected above. Times are in this computer's time zone.</p>
+  <div class="grid">
+    <div class="panel"><h3>Activity calendar</h3><p id="cal-note"></p><div class="scroll" id="cal"></div></div>
+    <div class="grid two">
+      <div class="panel"><h3>Day of the week</h3><p>Win rate, games and KDA on each weekday.</p><div class="scroll"><table class="duo modes" id="dow"></table></div></div>
+      <div class="panel"><h3>Time of day</h3><p>Win rate, games and KDA by when the game started.</p><div class="scroll"><table class="duo modes" id="tod"></table></div></div>
+    </div>
+  </div></section>
+
 <section id="s-mastery"><h2>Champion mastery</h2><p>Each player's ten highest mastery champions on their account. This is lifetime mastery from Riot, so the filters above do not change it.</p>
   <div class="grid cards" id="mastery"></div></section>
 
@@ -314,7 +331,7 @@ code { background: var(--surface-3); padding: 1px 6px; border-radius: 4px; }
     <div class="panel" style="grid-column: 1 / -1"><h3>Who carried, who fed</h3><p>How often each player led the group in damage or in deaths, out of the games they played with the group.</p><div class="scroll"><table id="blame"></table></div></div>
   </div></section>
 
-<section id="s-games"><h2>Recent games</h2><p>Newest first. The damage bar compares the players in that game.</p>
+<section id="s-games"><h2>Recent games</h2><p>Newest first, grouped by date. The damage bar compares the players in that game.</p>
   <div class="panel scroll"><table class="games" id="games"></table></div>
   <button class="chip more" id="more" type="button">Show more games</button></section>
 </main>
@@ -339,6 +356,60 @@ const oldDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "nume
 const thisYear = new Date().getFullYear();
 const when = t => (new Date(t).getFullYear() === thisYear ? dateTimeFmt : oldDateTimeFmt).format(t);
 const day = t => (new Date(t).getFullYear() === thisYear ? dateFmt : oldDateFmt).format(t);
+const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const dayLongFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const stampFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const monthFmt = new Intl.DateTimeFormat("en-US", { month: "short" });
+const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const TOD = ["Late night (12 to 6 AM)", "Morning (6 AM to noon)", "Afternoon (noon to 6 PM)", "Evening (6 PM to midnight)"];
+const dowOf = t => (new Date(t).getDay() + 6) % 7, todOf = t => Math.floor(new Date(t).getHours() / 6);
+const dateKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function ago(t) {
+  const now = new Date(), then = new Date(t), d = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(then.getFullYear(), then.getMonth(), then.getDate())) / DAY);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? d + " days ago" : d < 60 ? Math.round(d / 7) + " weeks ago" : d < 730 ? Math.round(d / 30.44) + " months ago" : Math.round(d / 365) + " years ago";
+}
+// Calendar heat grid: one column per week, Monday at the top. `days` maps a local date key to { n, w, t }.
+function calendarSvg(days, col, label) {
+  const keys = [...days.keys()].sort();
+  if (!keys.length) return "";
+  const at = k => new Date(k + "T12:00:00"), start = at(keys[0]), end = at(keys[keys.length - 1]);
+  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  const max = Math.max(...[...days.values()].map(v => v.n)), cell = 13, gap = 3, left = 30, top = 18, shade = [0, 0.3, 0.5, 0.75, 1];
+  let g = "", i = 0;
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1), i++) {
+    const week = Math.floor(i / 7), dow = i % 7, x = left + week * (cell + gap), y = top + dow * (cell + gap), v = days.get(dateKey(d.getTime()));
+    if (dow === 0 && d.getDate() <= 7) g += `<text x="${x}" y="11">${monthFmt.format(d)}${d.getMonth() === 0 ? " " + d.getFullYear() : ""}</text>`;
+    g += v ? `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${col}" fill-opacity="${shade[Math.ceil(v.n / max * 4)]}"><title>${dayLongFmt.format(d)}: ${v.n} game${v.n === 1 ? "" : "s"}${v.w != null ? `, ${v.w} won` : ""}</title></rect>`
+      : `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="var(--surface-3)" fill-opacity="0.55"/>`;
+  }
+  const W = left + Math.ceil(i / 7) * (cell + gap), H = top + 7 * (cell + gap);
+  g += [0, 2, 4].map(r => `<text x="0" y="${top + r * (cell + gap) + 10}">${DOW[r].slice(0, 3)}</text>`).join("");
+  return `<svg class="cal" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${g}</svg>
+    <div class="calkey">Fewer ${shade.slice(1).map(o => `<i style="background:${col};opacity:${o}"></i>`).join("")} More <span>· busiest day ${max} game${max === 1 ? "" : "s"}</span></div>`;
+}
+// Players across the top, one row per label (weekday or time block).
+function splitTable(id, P, vis, per, labels, keyOf, head) {
+  const by = labels.map(() => ({ ids: new Set(), p: {} }));
+  for (const i of vis) for (const { r, m } of per[i].rows) { const e = by[keyOf(m.t)]; e.ids.add(m.id); add(e.p[i] || (e.p[i] = ZERO()), r, m); }
+  const cols = vis.filter(i => per[i].A.n);
+  if (!cols.length) { $(id).innerHTML = `<tbody><tr><td class="empty">No games match these filters.</td></tr></tbody>`; return; }
+  $(id).innerHTML = `<thead><tr><th style="text-align:left">${head}</th>${cols.map(i => `<th>${dot(i)} ${esc(P[i].name)}</th>`).join("")}</tr></thead><tbody>` + labels.map((label, k) =>
+    `<tr><td><b>${label.split(" (")[0]}</b><small>${label.includes(" (") ? label.split(" (")[1].replace(")", "") + " · " : ""}${by[k].ids.size} game${by[k].ids.size === 1 ? "" : "s"}</small></td>` + cols.map(i => {
+      const A = by[k].p[i];
+      if (!A) return `<td class="self">–</td>`;
+      const wr = A.w / A.n, alpha = A.n < 3 ? 0 : Math.min(0.6, Math.abs(wr - 0.5) * 2.4), [lo, hi] = wilson(A.w, A.n);
+      return `<td style="background:rgba(var(${wr >= 0.5 ? "--high" : "--low"}),${alpha.toFixed(2)})" title="${esc(P[i].name)}, ${label}: ${A.w} wins in ${A.n} games, 95% interval ${pct(lo)} to ${pct(hi)}"><b>${pct(wr)}</b><small>${A.n} game${A.n === 1 ? "" : "s"} · ${f2(STAT.kda.f(A))} KDA</small></td>`;
+    }).join("") + "</tr>").join("") + "</tbody>";
+}
+function renderWhen(P, vis, per, ms) {
+  const visSet = new Set(vis), days = new Map();
+  for (const m of ms) if (m.rows.some(r => visSet.has(r.p))) { const k = dateKey(m.t), v = days.get(k) || { n: 0 }; v.n++; days.set(k, v); }
+  $("cal").innerHTML = calendarSvg(days, "var(--accent)", "Games per day") || `<p class="empty">No games match these filters.</p>`;
+  const keys = [...days.keys()].sort(), total = [...days.values()].reduce((t, v) => t + v.n, 0);
+  $("cal-note").textContent = keys.length ? `${total} games on ${keys.length} days, from ${dayLongFmt.format(new Date(keys[0] + "T12:00:00"))} to ${dayLongFmt.format(new Date(keys[keys.length - 1] + "T12:00:00"))}. Hover a square for the date.` : "";
+  splitTable("dow", P, vis, per, DOW, dowOf, "Day");
+  splitTable("tod", P, vis, per, TOD, todOf, "Started");
+}
 const color = i => i < 8 ? `var(--p${i + 1})` : "var(--ink-2)";
 const seed = i => `<span class="seed" style="background:${color(i)}">${String(i + 1).padStart(2, "0")}</span>`;
 const dot = i => `<span class="dot" style="background:${color(i)}"></span>`;
@@ -607,6 +678,20 @@ function renderProfile(P, i, per, ms) {
   }).join("");
   const maxChamp = Math.max(1, ...top.map(([, c]) => c.n)), modeList = [...modes].sort((a, b) => b[1].n - a[1].n), maxMode = Math.max(1, ...modeList.map(([, c]) => c.n));
   const mast = (p.mastery || []).slice(0, 6), maxMast = Math.max(1, ...mast.map(m => m.points));
+  const pdays = new Map(), pdow = DOW.map(() => ZERO()), ptod = TOD.map(() => ZERO());
+  for (const { r, m } of rows) { const k = dateKey(m.t), v = pdays.get(k) || { n: 0, w: 0, t: m.t }; v.n++; v.w += r.win ? 1 : 0; pdays.set(k, v); add(pdow[dowOf(m.t)], r, m); add(ptod[todOf(m.t)], r, m); }
+  const splitRows = (labels, aggs) => { const mx = Math.max(1, ...aggs.map(a => a.n)); return labels.map((label, k) => { const a = aggs[k], [lo, hi] = wilson(a.w, a.n);
+    return `<div><span></span><div><b>${label}</b><small>${a.n} game${a.n === 1 ? "" : "s"}${a.n ? ` · ${f2(STAT.kda.f(a))} KDA · 95% interval ${pct(lo)} to ${pct(hi)}` : ""}</small>${meter(a.n / mx)}</div><div class="end"><b>${a.n ? pct(a.w / a.n) : "–"}</b><small>win rate</small></div></div>`; }).join(""); };
+  const busiest = [...pdays.values()].sort((a, b) => b.n - a.n)[0], topDow = pdow.map((a, k) => ({ a, k })).sort((x, y) => y.a.n - x.a.n)[0];
+  const bestDow = pdow.map((a, k) => ({ a, k })).filter(x => x.a.n >= 5).sort((x, y) => y.a.w / y.a.n - x.a.w / x.a.n), last = rows[rows.length - 1].m.t;
+  const fact = (value, note) => `<div><b>${value}</b><small>${note}</small></div>`;
+  const whenBits = {
+    cal: `<div class="scroll">${calendarSvg(pdays, col, "Games per day")}</div>`,
+    dow: splitRows(DOW, pdow), tod: splitRows(TOD, ptod),
+    facts: fact(ago(last), `Last game: ${stampFmt.format(last)}`) + fact(pdays.size, `days played, ${f1(A.n / pdays.size)} games per day played`)
+      + fact(DOW[topDow.k], `most active day, ${topDow.a.n} games`) + (bestDow.length > 1 ? fact(DOW[bestDow[0].k], `best day, ${pct(bestDow[0].a.w / bestDow[0].a.n)} over ${bestDow[0].a.n} games`) + fact(DOW[bestDow[bestDow.length - 1].k], `worst day, ${pct(bestDow[bestDow.length - 1].a.w / bestDow[bestDow.length - 1].a.n)} over ${bestDow[bestDow.length - 1].a.n} games`) : "")
+      + fact(busiest.n + " games", `longest day: ${dayLongFmt.format(busiest.t)}, ${busiest.w} won`),
+  };
   host.innerHTML = nav + hero + `<div class="pf-grid">
     <div class="tile"><h3>Win rate</h3><div class="num">${pct(A.w / A.n)}</div><div class="cap">${A.w} wins, ${A.n - A.w} losses in ${A.n} games</div>${meter(A.w / A.n)}</div>
     <div class="tile"><h3>KDA</h3><div class="num">${f2(STAT.kda.f(A))}</div><div class="cap">${f1(A.k / A.n)} kills, ${f1(A.d / A.n)} deaths, ${f1(A.a / A.n)} assists per game</div>${meter(STAT.kp.f(A))}<div class="cap">${pct(STAT.kp.f(A))} kill participation</div></div>
@@ -617,6 +702,9 @@ function renderProfile(P, i, per, ms) {
     <div class="tile w6"><h3>Personal bests in this view</h3><div class="rl">${records}</div></div>
     <div class="tile w6"><h3>By game mode</h3><div class="rl">${modeList.map(([q, v]) => `<div><span></span><div><b>${esc(q)}</b><small>${v.n} game${v.n === 1 ? "" : "s"} · ${f2(STAT.kda.f(v))} KDA</small>${meter(v.n / maxMode)}</div><div class="end"><b>${pct(v.w / v.n)}</b><small>win rate</small></div></div>`).join("")}</div></div>
     <div class="tile w6"><h3>Champion mastery</h3>${mast.length ? `<div class="rl">${mast.map(m => `<div>${champIcon(m.champ) || "<span></span>"}<div><b>${esc(champName(m.champ))}</b><small>Mastery ${m.level}</small>${meter(m.points / maxMast)}</div><div class="end"><b>${compact(m.points)}</b><small>points</small></div></div>`).join("")}</div>` : `<p class="cap">No mastery data yet. It appears after the next data refresh.</p>`}</div>
+    <div class="tile w12"><h3>Activity</h3>${whenBits.cal}<div class="facts">${whenBits.facts}</div></div>
+    <div class="tile w6"><h3>By day of the week</h3><div class="rl">${whenBits.dow}</div></div>
+    <div class="tile w6"><h3>By time of day</h3><div class="rl">${whenBits.tod}</div><p class="cap">Times are in this computer's time zone.</p></div>
     <div class="tile w12 deep"><h3>Deep stats</h3><p class="read">Five questions the community argues about, answered with this player's own games in the current view. Intervals are 95%. Hover any point for the numbers behind it.</p>
       <p class="method">Read these as description, not proof. Several comparisons are made at once, so one small p-value on its own is weak evidence, and with fewer than about 100 games the intervals are wide.</p></div>
     <div class="tile w6 deep"><h3>Which champions are really winning?</h3><p class="read" id="ds-champ-read"></p><div class="chart" id="ds-champ"></div>
@@ -634,7 +722,7 @@ function renderProfile(P, i, per, ms) {
       <div class="key"><span><i class="f"></i>Win</span><span><i></i>Loss</span><span><i class="ln"></i>Damage share equal to gold share</span><span>Vertical axis: share of team damage to champions</span></div>
       <p class="method">One point per game. Above the dashed line the player dealt a larger share of the team's damage than the share of gold they held. The solid line is a least-squares fit. Summoner's Rift games only.</p></div>
     <div class="tile w12"><h3>Recent games</h3><div class="scroll"><table><tbody>${rows.slice(-12).reverse().map(({ r, m }) => `<tr>
-      <td><span class="res ${r.win ? "w" : "l"}">${r.win ? "W" : "L"}</span></td><td style="text-align:left">${champIcon(r.champ)} &nbsp;<b>${esc(champName(r.champ))}</b></td><td style="text-align:left">${esc(m.q)}<br><small style="color:var(--ink-2)">${when(m.t)}</small></td>
+      <td><span class="res ${r.win ? "w" : "l"}">${r.win ? "W" : "L"}</span></td><td style="text-align:left">${champIcon(r.champ)} &nbsp;<b>${esc(champName(r.champ))}</b></td><td style="text-align:left">${esc(m.q)}<br><small style="color:var(--ink-2)">${stampFmt.format(m.t)} · ${ago(m.t)}</small></td>
       <td><b>${r.k} / ${r.d} / ${r.a}</b><br><small style="color:var(--ink-2)">${f2((r.k + r.a) / Math.max(r.d, 1))} KDA</small></td><td>${r.cs} CS<br><small style="color:var(--ink-2)">${f1(r.cs / (m.dur / 60))} per min</small></td>
       <td>${int(r.dmg)}<br><small style="color:var(--ink-2)">damage</small></td><td>${r.vis}<br><small style="color:var(--ink-2)">vision</small></td><td>${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, "0")}</td></tr>`).join("")}</tbody></table></div></div>
   </div>`;
@@ -957,12 +1045,17 @@ function renderGames(P, vis, ms) {
   $("more").hidden = list.length <= state.shown;
   if (!list.length) { $("games").innerHTML = `<tbody><tr><td class="empty">No games match these filters.</td></tr></tbody>`; return; }
   const head = `<thead><tr><th>Player</th><th style="text-align:left">Champion</th><th>K / D / A</th><th>KDA</th><th>Kill part.</th><th>CS</th><th style="text-align:left">Damage</th><th>Vision</th><th></th></tr></thead>`;
+  const perDay = {};
+  for (const m of list) perDay[dateKey(m.t)] = (perDay[dateKey(m.t)] || 0) + 1;
+  let lastDay = "";
   $("games").innerHTML = head + list.slice(0, state.shown).map(m => {
+    const dk = dateKey(m.t), stampRow = dk === lastDay ? "" : `<tbody class="daystamp"><tr><th colspan="9">${dayLongFmt.format(m.t)}<span>${perDay[dk]} game${perDay[dk] === 1 ? "" : "s"} · ${ago(m.t)}</span></th></tr></tbody>`;
+    lastDay = dk;
     const rows = m.rows.filter(r => visSet.has(r.p)), wins = rows.filter(r => r.win).length, min = m.dur / 60;
     const result = wins === rows.length ? `<span class="pill w">Win</span>` : wins === 0 ? `<span class="pill l">Loss</span>` : `<span class="pill plain">Split</span>`;
     const maxDmg = Math.max(1, ...rows.map(r => r.dmg)), maxD = Math.max(...rows.map(r => r.d));
     const solo = v => rows.length > 1 && rows.filter(v).length === 1;
-    return `<tbody class="game"><tr><th colspan="9">${result} &nbsp;<b>${esc(m.q)}</b><span>${when(m.t)} · ${Math.floor(min)}:${String(m.dur % 60).padStart(2, "0")}</span></th></tr>` + rows.map(r => {
+    return stampRow + `<tbody class="game"><tr><th colspan="9">${result} &nbsp;<b>${esc(m.q)}</b><span>${timeFmt.format(m.t)} · ${Math.floor(min)}:${String(m.dur % 60).padStart(2, "0")}</span></th></tr>` + rows.map(r => {
       const tags = [];
       if (r.penta) tags.push("Penta kill"); else if (r.quad) tags.push("Quadra kill"); else if (r.tri) tags.push("Triple kill");
       if (r.dmg === maxDmg && solo(x => x.dmg === maxDmg)) tags.push("Top damage");
@@ -981,7 +1074,7 @@ function render() {
   $("meta").textContent = `Updated ${dateTimeFmt.format(D.meta.generatedAt)} · ${ms.length} of ${D.matches.length} games in this view`;
   $("main").hidden = state.profile != null; $("profile").hidden = state.profile == null;
   if (state.profile != null) { renderHero(P, vis, per, ms); renderProfile(P, state.profile, per, ms); return; }
-  renderHero(P, vis, per, ms); renderCards(P, vis, per); renderAwards(P, vis, per); renderModes(P, vis); renderMastery(P, vis); renderTime(P, vis, per); renderMatchup(P, per, ms); renderCompare(P, vis, per); renderTogether(P, vis, ms); renderGames(P, vis, ms);
+  renderHero(P, vis, per, ms); renderCards(P, vis, per); renderAwards(P, vis, per); renderModes(P, vis); renderWhen(P, vis, per, ms); renderMastery(P, vis); renderTime(P, vis, per); renderMatchup(P, per, ms); renderCompare(P, vis, per); renderTogether(P, vis, ms); renderGames(P, vis, ms);
 }
 function start() {
   if (!D || !D.players) { $("setup").hidden = false; return; }

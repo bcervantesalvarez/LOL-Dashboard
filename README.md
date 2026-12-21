@@ -1,6 +1,6 @@
 # LOL Dashboard
 
-A dashboard for a group of friends who play League of Legends together. A Python script pulls everyone's games, rank, profile and champion mastery from the Riot Games API, and `dashboard.html` turns them into player cards, stat leaders, a game mode breakdown, charts over time, a head-to-head matchup, duo and party-size win rates, a recent games list, and a full profile page for each player.
+A dashboard for a group of friends who play League of Legends together. A Python script pulls everyone's games, rank, profile and champion mastery from the Riot Games API, and `dashboard.html` turns them into player cards, stat leaders, a game mode breakdown, a calendar with weekday and time-of-day breakdowns, charts over time, a head-to-head matchup, duo and party-size win rates, a recent games list, and a full profile page for each player.
 
 ## What you need
 
@@ -57,6 +57,7 @@ Riot's rules for development and personal keys cover private use by you and a sm
 
 - Every game mode Riot returns is included and named (ranked, normals, ARAM, Arena, Clash, URF, rotating modes). Use the Mode filter or the Game modes table to compare like with like; CS and vision mean little in ARAM and Arena.
 - Champion mastery is lifetime mastery on the account, so the filters do not change it.
+- Dates, weekdays and times of day use the time zone of the computer showing the page.
 - Remakes and games under five minutes are left out.
 - Win rate, KDA and the rest cover only the games in the current filter (queue, period, games together).
 - "Games together" means two or more listed players on the same team.
