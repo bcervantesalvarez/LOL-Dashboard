@@ -77,6 +77,13 @@ class SummarizeMatch(unittest.TestCase):
         self.assertEqual(stats.summarize_match(raw, {"me": 0})["rows"][0]["tk"], 5)
 
 
+class QueueNames(unittest.TestCase):
+    def test_unknown_arena_queue_is_named_arena(self):
+        self.assertEqual(stats.queue_info(1750, "CHERRY"), ("Arena", "other"))
+        self.assertEqual(stats.queue_info(9999, "ARAM"), ("Aram", "aram"))
+        self.assertEqual(stats.queue_info(420, "CLASSIC"), ("Ranked Solo", "solo"))
+
+
 class BuildDataset(unittest.TestCase):
     def test_drops_private_ids_and_orders_games(self):
         players = [{"id": "Me#NA1", "name": "Me", "tag": "NA1", "puuid": "me", "rank": {"solo": None, "flex": None}}]

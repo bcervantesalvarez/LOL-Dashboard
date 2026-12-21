@@ -64,6 +64,8 @@ def rank_summary(entries: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any] 
 def queue_info(queue_id: int, game_mode: str) -> tuple[str, str]:
     if queue_id in QUEUES:
         return QUEUES[queue_id]
+    if game_mode == "CHERRY":  # Riot's internal name for Arena; its queue ids change between runs
+        return ("Arena", "other")
     label = (game_mode or "Other").replace("_", " ").title()
     return (label, "aram" if game_mode == "ARAM" else "other")
 
