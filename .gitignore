@@ -1,0 +1,6 @@
+.env
+.env.*
+config.json
+data/
+share/
+__pycache__/

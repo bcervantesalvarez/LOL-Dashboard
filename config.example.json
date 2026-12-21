@@ -1,0 +1,9 @@
+{
+  "platform": "na1",
+  "players": [
+    "YourName#NA1",
+    "FriendOne#NA1",
+    "FriendTwo#NA1"
+  ],
+  "matches_per_player": 40
+}
